@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold Provenance and Lineage Details</title>
+<script src="config.js?v=14"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+<style>
+body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; margin: 0; padding: 20px; color: #212529; }
+.container { max-width: 100%; margin: auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); overflow-x: auto; }
+h2 { text-align: center; margin-bottom: 20px; font-weight: 700; color: #1a252f; }
+.form-group { margin-bottom: 16px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input, select { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #ced4da; border-radius: 6px; font-size: 15px; }
+button { width: 100%; padding: 12px; margin-top: 10px; border: 0; border-radius: 6px; background: #212529; color: #fff; font-size: 16px; cursor: pointer; font-weight: bold; }
+button:hover { background: #343a40; }
+#status { margin-top: 15px; text-align: center; font-weight: bold; }
+
+.tree-viewport { display: flex; justify-content: flex-start; margin-top: 30px; width: 100%; padding: 20px 0; overflow-x: auto; }
+.tree-root { display: flex; justify-content: center; list-style-type: none; padding-left: 0; margin: 0 auto; }
+
+.tree-node-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    position: relative;
+    padding: 20px 10px 0 10px;
+}
+
+.tree-node-wrapper::before, .tree-node-wrapper::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 50%;
+    border-top: 2px solid #94a3b8;
+    width: 50%;
+    height: 20px;
+}
+.tree-node-wrapper::after {
+    right: auto;
+    left: 50%;
+    border-left: 2px solid #94a3b8;
+}
+.tree-node-wrapper:only-child::after, .tree-node-wrapper:only-child::before { display: none; }
+.tree-node-wrapper:only-child { padding-top: 0; }
+.tree-node-wrapper:first-child::before, .tree-node-wrapper:last-child::after { border: 0 none; }
+.tree-node-wrapper:last-child::before { border-right: 2px solid #94a3b8; border-radius: 0 10px 0 0; }
+.tree-node-wrapper:first-child::after { border-radius: 10px 0 0 0; }
+
+.tree-children {
+    display: flex;
+    justify-content: center;
+    list-style-type: none;
+    padding-left: 0;
+    margin: 0;
+    position: relative;
+    padding-top: 20px;
+}
+.tree-children::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    border-left: 2px solid #94a3b8;
+    width: 0;
+    height: 20px;
+}
+
+.collapsed { display: none !important; }
+
+.tree-card {
+    background: #fff;
+    border: 2px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 10px;
+    width: 280px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    text-align: left;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+    z-index: 2;
+}
+
+.tree-card.parent-card { border-color: #f59e0b; background: #fffbeb; }
+.tree-card.sibling-card { border-color: #a855f7; background: #faf5ff; }
+.tree-card.target-card { border-color: #10b981; background: #ecfdf5; width: 300px; border-width: 3px; }
+.tree-card.child-card { border-color: #3b82f6; background: #eff6ff; }
+
+.node-header {
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    user-select: none;
+    padding: 4px 0;
+}
+
+.node-body {
+    margin-top: 8px;
+    border-top: 1px dashed #ccc;
+    padding-top: 6px;
+}
+
+.node-detail { font-size: 12px; color: #374151; margin: 2px 0; }
+.bcid-box { font-size: 10px; color: #4b5563; word-break: break-all; margin-top: 6px; background: rgba(0,0,0,0.05); padding: 5px; border-radius: 4px; font-family: monospace; }
+
+.toggle-indicator {
+    font-size: 12px;
+    font-weight: bold;
+    background: #212529;
+    color: #fff;
+    padding: 2px 7px;
+    border-radius: 4px;
+    min-width: 12px;
+    text-align: center;
+    display: inline-block;
+}
+
+.weight-badge { display: block; margin-top: 6px; padding: 4px; border-radius: 4px; font-size: 11px; font-weight: 600; text-align: center; }
+.weight-badge.used { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.weight-badge.remaining { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+
+.view-btn { width: auto; display: inline-block; padding: 8px 18px; margin: 0 4px; background: #e5e7eb; color: #212529; }
+.view-btn.active-view { background: #212529; color: #fff; }
+.view-btn:hover { background: #343a40; color: #fff; }
+
+.lineage-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
+.lineage-table th, .lineage-table td { border: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; vertical-align: top; }
+.lineage-table th { background: #212529; color: #fff; position: sticky; top: 0; }
+.lineage-table td.mono { font-family: monospace; word-break: break-all; font-size: 11px; }
+.lineage-table tbody tr:nth-child(even) { background: #f8f9fa; }
+.lineage-table tr.row-target-card { background: #ecfdf5 !important; }
+.lineage-table tr.row-parent-card { background: #fffbeb !important; }
+.lineage-table tr.row-sibling-card { background: #faf5ff !important; }
+
+@media (max-width: 820px) {
+    body { padding: 10px; }
+    .container { padding: 14px; border-radius: 8px; }
+
+    .tree-viewport { justify-content: flex-start; padding: 10px 0; overflow-x: hidden; }
+
+    .tree-root, .tree-children {
+        display: block;
+        padding-top: 0;
+    }
+    .tree-root { padding-left: 0; }
+    .tree-children {
+        margin-left: 14px;
+        padding-left: 14px;
+        border-left: 2px dashed #cbd5e1;
+    }
+    .tree-children::before { display: none; }
+
+    .tree-node-wrapper {
+        align-items: stretch;
+        padding: 10px 0 0 0;
+        width: 100%;
+    }
+    .tree-node-wrapper::before, .tree-node-wrapper::after { display: none; }
+
+    .tree-card, .tree-card.target-card {
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .node-header { padding: 8px 4px; }
+    .toggle-indicator { padding: 4px 9px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Gold Provenance and Lineage Details</h2>
+
+<div class="form-group">
+<label for="productFilter">Product Category Filter (Target Display)</label>
+<select id="productFilter">
+<option value="All">All Products</option>
+<option value="Bangle">Bangle</option>
+<option value="Bar">Bar</option>
+<option value="Bracelet">Bracelet</option>
+<option value="Coins">Coins</option>
+<option value="Earrings">Earrings</option>
+<option value="Mangalsutra">Mangalsutra</option>
+<option value="Necklace">Necklace</option>
+<option value="Nosepin">Nosepin</option>
+<option value="Pendant">Pendant</option>
+<option value="Rings">Rings</option>
+</select>
+</div>
+
+<div class="form-group">
+<label for="bcidInput">Blockchain ID (BCID / Tx Hash)</label>
+<input type="text" id="bcidInput" placeholder="Enter BCID (0x...)">
+</div>
+
+<button type="button" onclick="traceLineage()">Trace Lineage</button>
+
+<div id="status"></div>
+<div id="networkLabel" style="display:none; text-align:center; font-size:13px; color:#6b7280; margin-top:4px;"></div>
+
+<div id="viewToggle" style="display:none; text-align:center; margin-top:16px;">
+    <button type="button" id="treeViewBtn" class="view-btn active-view" onclick="setView('tree')">Tree View</button>
+    <button type="button" id="tableViewBtn" class="view-btn" onclick="setView('table')">Table View</button>
+</div>
+
+<div id="lineageTreeWrapper" class="tree-viewport">
+    <ul id="lineageTree" class="tree-root"></ul>
+</div>
+<div id="tableViewContainer" class="collapsed"></div>
+</div>
+
+<script>
+function parseMetadata(metaString){
+    const result = {};
+    if(!metaString) return result;
+    const pairs = metaString.split('|');
+    pairs.forEach(pair => {
+        const colonIdx = pair.indexOf(':');
+        if(colonIdx !== -1){
+            const key = pair.substring(0, colonIdx).trim();
+            const val = pair.substring(colonIdx + 1).trim();
+            if (key !== 'ParentBCID') result[key] = val;
+        }
+    });
+    return result;
+}
+
+function cleanHash(h){
+    return (h || '').trim().toLowerCase();
+}
+
+const NETWORK_CONFIGS = {
+    11155111: { name: 'Sepolia', contractAddress: '0x928E90235eC28c0A3b872A82b25155E5f0B99909', deployBlock: 11741974 },
+    31337:    { name: 'Localhost (Hardhat)', contractAddress: null, deployBlock: 0 },
+    1337:     { name: 'Localhost (Ganache)', contractAddress: null, deployBlock: 0 }
+};
+
+function resolveNetworkConfig(chainId) {
+    return NETWORK_CONFIGS[chainId] || null;
+}
+
+const RPC_TIMEOUT_MS = 20000;
+function withTimeout(promise, what) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`Timed out while ${what}`)), RPC_TIMEOUT_MS);
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function findRegistrationTxHash(node, contract, provider, deployBlock, blockCache) {
+    const getBlock = n => {
+        if (!blockCache[n]) blockCache[n] = withTimeout(provider.getBlock(n), `reading block ${n}`);
+        return blockCache[n];
+    };
+    try {
+        const latest = await withTimeout(provider.getBlockNumber(), 'reading the latest block');
+        let low = deployBlock, high = latest;
+        while (low < high) {
+            const mid = Math.floor((low + high) / 2);
+            if ((await getBlock(mid)).timestamp < node.registeredAt) low = mid + 1;
+            else high = mid;
+        }
+        const logs = await withTimeout(
+            contract.queryFilter(contract.filters.GoldRegistered(node.id), low, Math.min(latest, low + 9)),
+            `reading the log of item #${node.id}`);
+        return logs.length > 0 ? logs[0].transactionHash : null;
+    } catch (e) {
+        console.warn(`Tx hash lookup failed for item #${node.id} (non-critical):`, e);
+        return null;
+    }
+}
+
+function esc(value) {
+    return String(value).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+}
+
+async function loadItemNode(id, contract){
+    const [item, consumedMg, childIdsRaw] = await withTimeout(Promise.all([
+        contract.getGoldItem(id),
+        contract.consumedWeightMg(id),
+        contract.getChildren(id)
+    ]), `reading item #${id}`);
+    const [product, purity, weightMg, originType, metadataHash, parentIdsRaw, registeredBy, registeredAt] = item;
+
+    return {
+        id: Number(id),
+        product,
+        purity,
+        weightG: Number(weightMg) / 1000,
+        consumedG: Number(consumedMg) / 1000,
+        originType,
+        metadataHash,
+        parsedMeta: parseMetadata(metadataHash),
+        parentIds: parentIdsRaw.map(x => Number(x)),
+        childIds: childIdsRaw.map(x => Number(x)),
+        registeredBy,
+        registeredAt: Number(registeredAt),
+        txHash: null
+    };
+}
+
+async function resolveIdFromTxHash(txHash, provider, contractAddress){
+    let receipt = await withTimeout(provider.getTransactionReceipt(txHash), 'reading the transaction');
+    if (!receipt) {
+        const pending = await withTimeout(provider.getTransaction(txHash), 'looking for the transaction');
+        if (!pending) return null;
+        document.getElementById('status').textContent = 'Transaction is still pending. Waiting for it to be mined...';
+        receipt = await provider.waitForTransaction(txHash, 1, 120000);
+    }
+
+    const iface = new ethers.utils.Interface(CONTRACT_ABI);
+    for (const log of receipt.logs) {
+        if (log.address.toLowerCase() !== contractAddress.toLowerCase()) continue;
+        try {
+            const parsed = iface.parseLog(log);
+            if (parsed.name === 'GoldRegistered') {
+                return parsed.args.id.toNumber ? parsed.args.id.toNumber() : Number(parsed.args.id);
+            }
+        } catch (e) {  }
+    }
+    return null;
+}
+
+async function traceLineage() {
+    const inputBcid = cleanHash(document.getElementById('bcidInput').value);
+    const filterSelect = document.getElementById('productFilter').value;
+    const status = document.getElementById('status');
+    const container = document.getElementById('lineageTree');
+
+    container.innerHTML = '';
+    status.textContent = '';
+
+    if (!inputBcid) {
+        status.textContent = 'Please enter a BCID to trace.';
+        return;
+    }
+
+    if (!window.ethereum) {
+        status.textContent = 'Error: No wallet (e.g. MetaMask) detected. Connect the same wallet/network used to register these items, then retry — without it this page cannot know which chain to query.';
+        return;
+    }
+
+    status.textContent = 'Tracing full multi-generational lineage...';
+
+    let provider = new ethers.providers.Web3Provider(window.ethereum);
+    let netConfig;
+    try {
+        await provider.send("eth_requestAccounts", []);
+        const network = await provider.getNetwork();
+        netConfig = resolveNetworkConfig(network.chainId);
+
+        if (!netConfig) {
+            status.textContent = `Error: Connected wallet is on chainId ${network.chainId}, which this page doesn't have a contract configured for. Switch MetaMask to Sepolia, or to the local node this contract was deployed on.`;
+            return;
+        }
+        if (!netConfig.contractAddress) {
+            status.textContent = `Error: No contract address configured yet for ${netConfig.name}. Deploy the contract there first and add its address to NETWORK_CONFIGS, or switch MetaMask to Sepolia.`;
+            return;
+        }
+
+        const code = await withTimeout(provider.getCode(netConfig.contractAddress), 'checking the contract');
+        if (!code || code === '0x') {
+            status.textContent = `Error: No contract found at ${netConfig.contractAddress} on ${netConfig.name} (chainId ${network.chainId}). Switch your wallet to the network used during registration and retry.`;
+            return;
+        }
+        status.textContent = `Tracing full multi-generational lineage on ${netConfig.name}...`;
+        document.getElementById('networkLabel').textContent = `Connected network: ${netConfig.name} (chainId ${network.chainId})`;
+        document.getElementById('networkLabel').style.display = 'block';
+    } catch (e) {
+        console.error("Wallet connection error:", e);
+        status.textContent = 'Error: Could not connect to wallet. Approve the connection request and retry.';
+        return;
+    }
+
+    const contract = new ethers.Contract(netConfig.contractAddress, CONTRACT_ABI, provider);
+
+    let targetId;
+    try {
+        targetId = await resolveIdFromTxHash(inputBcid, provider, netConfig.contractAddress);
+    } catch (e) {
+        console.error("Failed to read the transaction receipt:", e);
+        status.textContent = 'Error: Could not read that transaction from the blockchain (RPC/network error). This is not the same as "BCID not found" — please retry.';
+        return;
+    }
+
+    if (targetId === null) {
+        status.textContent = 'Transaction not found on-chain. Please verify the BCID.';
+        return;
+    }
+
+    const nodeCache = {};
+    async function getNode(id){
+        if (nodeCache[id]) return nodeCache[id];
+        const node = await loadItemNode(id, contract);
+        nodeCache[id] = node;
+        return node;
+    }
+
+    let targetNode;
+    try {
+        targetNode = await getNode(targetId);
+    } catch (e) {
+        console.error("Failed to read item from the blockchain:", e);
+        status.textContent = 'Error: Could not read that item from the blockchain (RPC/network error). This is not the same as "BCID not found" — please retry.';
+        return;
+    }
+
+    targetNode.txHash = inputBcid;
+
+    if (filterSelect !== 'All' && targetNode.product !== filterSelect) {
+        status.textContent = `Target item is registered as '${targetNode.product}'. Change filter to 'All Products' or '${targetNode.product}' to display details.`;
+        return;
+    }
+
+    const connectedComponent = new Set();
+    try {
+        async function mapFullComponent(id) {
+            if (connectedComponent.has(id)) return;
+            connectedComponent.add(id);
+            const node = await getNode(id);
+            status.textContent = `Loading lineage: ${connectedComponent.size} item(s) found...`;
+            for (const pId of node.parentIds) await mapFullComponent(pId);
+            for (const cId of node.childIds) await mapFullComponent(cId);
+        }
+        await mapFullComponent(targetId);
+    } catch (e) {
+        console.error("Failed to walk item lineage:", e);
+        status.textContent = 'Error: Could not read the full lineage from the blockchain (RPC/network error). Please retry.';
+        return;
+    }
+
+    const rootIds = Array.from(connectedComponent).filter(id => nodeCache[id].parentIds.length === 0);
+
+    const renderedIds = new Set();
+
+    const ancestorIds = new Set();
+    (function collectAncestors(id) {
+        nodeCache[id].parentIds.forEach(pId => {
+            if (!ancestorIds.has(pId)) {
+                ancestorIds.add(pId);
+                collectAncestors(pId);
+            }
+        });
+    })(targetId);
+
+    function getRelation(id) {
+        const node = nodeCache[id];
+        let cardType = 'child-card';
+        let label = 'Descendant';
+        if (id === targetId) {
+            cardType = 'target-card';
+            label = 'Target Item';
+        } else if (targetNode.parentIds.includes(id)) {
+            cardType = 'parent-card';
+            label = 'Parent';
+        } else if (ancestorIds.has(id)) {
+            cardType = 'parent-card';
+            label = 'Ancestor';
+        } else if (node.parentIds.some(p => targetNode.parentIds.includes(p))) {
+            cardType = 'sibling-card';
+            label = 'Sibling';
+        }
+        return { cardType, label };
+    }
+
+    function buildTreeNode(id) {
+        if (renderedIds.has(id)) return null;
+        const node = nodeCache[id];
+        if (!node) return null;
+
+        renderedIds.add(id);
+
+        const wrapperLi = document.createElement('li');
+        wrapperLi.className = 'tree-node-wrapper';
+
+        const { cardType, label } = getRelation(id);
+
+        const childIds = node.childIds;
+        const childCount = childIds.length;
+        const hasChildren = childCount > 0;
+
+        const card = createCard(node, label, cardType, node.consumedG, childCount);
+        wrapperLi.appendChild(card);
+
+        const header = card.querySelector('.node-header');
+        const detailsBody = card.querySelector('.node-body');
+        const badge = card.querySelector('.toggle-indicator');
+
+        if (hasChildren) {
+            const childrenUl = document.createElement('ul');
+            childrenUl.className = 'tree-children';
+
+            childIds.forEach(cId => {
+                const childLi = buildTreeNode(cId);
+                if (childLi) childrenUl.appendChild(childLi);
+            });
+            if (childrenUl.children.length > 0) wrapperLi.appendChild(childrenUl);
+            badge.textContent = '-';
+
+            header.addEventListener('click', () => {
+                detailsBody.classList.toggle('collapsed');
+            });
+            badge.addEventListener('click', event => {
+                event.stopPropagation();
+                const isFolded = childrenUl.classList.toggle('collapsed');
+                badge.textContent = isFolded ? childCount : '-';
+            });
+        } else {
+            header.addEventListener('click', () => {
+                detailsBody.classList.toggle('collapsed');
+            });
+        }
+
+        if (id === targetId) detailsBody.classList.remove('collapsed');
+
+        return wrapperLi;
+    }
+
+    rootIds.forEach(rId => {
+        const treeDom = buildTreeNode(rId);
+        if (treeDom) container.appendChild(treeDom);
+    });
+
+    buildTable(connectedComponent, getRelation, nodeCache);
+    document.getElementById('viewToggle').style.display = 'block';
+    setView('tree');
+
+    status.textContent = 'Lineage loaded. Fetching the other BCIDs...';
+
+    const blockCache = {};
+    await Promise.all(Array.from(connectedComponent).filter(id => id !== targetId).map(async id => {
+        const node = nodeCache[id];
+        node.txHash = await findRegistrationTxHash(node, contract, provider, netConfig.deployBlock, blockCache);
+        if (!node.txHash) return;
+        document.querySelectorAll(`[data-bcid="${id}"]`).forEach(el => {
+            el.innerHTML = el.classList.contains('bcid-box')
+                ? `<strong>Full BCID:</strong> ${node.txHash}` : node.txHash;
+        });
+    }));
+
+    status.textContent = '';
+}
+
+function buildTable(ids, getRelation, nodeCache) {
+    const wrap = document.getElementById('tableViewContainer');
+    const relationOrder = { 'Target Item': 0, 'Parent': 1, 'Ancestor': 1, 'Sibling': 2, 'Descendant': 3 };
+    const rows = Array.from(ids).map(id => {
+        const node = nodeCache[id];
+        return { id, node, ...getRelation(id) };
+    }).sort((a, b) => (relationOrder[a.label] ?? 9) - (relationOrder[b.label] ?? 9) || a.id - b.id);
+
+    let html = `<table class="lineage-table"><thead><tr>
+        <th>Relation</th><th>Product</th><th>Item ID</th><th>BCID / Tx Hash</th>
+        <th>Weight (g)</th><th>Purity</th><th>Type</th><th>Other Details</th>
+    </tr></thead><tbody>`;
+
+    rows.forEach(({ id, node, label, cardType }) => {
+        const meta = Object.keys(node.parsedMeta).map(k => `${esc(k)}: ${esc(node.parsedMeta[k])}`).join('<br>');
+        const bcid = node.txHash ? node.txHash : `#${node.id} (tx hash not yet available)`;
+        html += `<tr class="row-${cardType}">
+            <td>${label}</td>
+            <td>${esc(node.product)}</td>
+            <td>#${node.id}</td>
+            <td class="mono" data-bcid="${id}">${bcid}</td>
+            <td>${node.weightG}</td>
+            <td>${esc(node.purity)}</td>
+            <td>${esc(node.originType)}</td>
+            <td>${meta}</td>
+        </tr>`;
+    });
+
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+}
+
+function setView(view) {
+    const tree = document.getElementById('lineageTreeWrapper');
+    const table = document.getElementById('tableViewContainer');
+    const treeBtn = document.getElementById('treeViewBtn');
+    const tableBtn = document.getElementById('tableViewBtn');
+    if (view === 'tree') {
+        tree.classList.remove('collapsed');
+        table.classList.add('collapsed');
+        treeBtn.classList.add('active-view');
+        tableBtn.classList.remove('active-view');
+    } else {
+        tree.classList.add('collapsed');
+        table.classList.remove('collapsed');
+        tableBtn.classList.add('active-view');
+        treeBtn.classList.remove('active-view');
+    }
+}
+
+function createCard(node, badgeLabel, cardClass, usedWeight = 0, childCount = 0) {
+    const card = document.createElement('div');
+    card.className = `tree-card ${cardClass}`;
+
+    let metaDetails = '';
+    Object.keys(node.parsedMeta).forEach(key => {
+        metaDetails += `<div class="node-detail"><strong>${esc(key)}:</strong> ${esc(node.parsedMeta[key])}</div>`;
+    });
+
+    const totalW = node.weightG;
+    const remainingW = Math.max(0, totalW - usedWeight);
+
+    let weightStatusHtml = '';
+    if (childCount > 0) {
+        if (usedWeight >= totalW) {
+            weightStatusHtml = `<div class="weight-badge used">Fully Used (${totalW}g)</div>`;
+        } else {
+            weightStatusHtml = `<div class="weight-badge remaining">Used: ${usedWeight}g | Remaining Unused: ${remainingW}g</div>`;
+        }
+    }
+
+    const toggleBadge = childCount > 0 ? `<span class="toggle-indicator">${childCount}</span>` : '';
+    const bcidLine = node.txHash
+        ? `<div class="bcid-box" data-bcid="${node.id}"><strong>Full BCID:</strong> ${node.txHash}</div>`
+        : `<div class="bcid-box" data-bcid="${node.id}"><strong>Item ID:</strong> #${node.id} (tx hash not yet available)</div>`;
+
+    card.innerHTML = `
+        <div class="node-header">
+            <span>${esc(node.product)} <small>(${badgeLabel})</small></span>
+            ${toggleBadge}
+        </div>
+        <div class="node-body collapsed">
+            <div class="node-detail"><strong>Total Weight:</strong> ${totalW}g</div>
+            <div class="node-detail"><strong>Purity:</strong> ${esc(node.purity)}</div>
+            <div class="node-detail"><strong>Type:</strong> ${esc(node.originType)}</div>
+            ${node.parentIds.length > 1 ? `<div class="node-detail"><strong>Parents:</strong> ${node.parentIds.map(p => '#' + p).join(', ')}</div>` : ''}
+            ${metaDetails}
+            ${weightStatusHtml}
+            ${bcidLine}
+        </div>
+    `;
+    return card;
+}
+</script>
+</body>
+</html>
