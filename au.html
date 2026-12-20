@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gold Product Registration</title>
+<script src="config.js?v=14"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/5.7.2/ethers.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f4f4;margin:0;padding:20px}
+.container{max-width:650px;margin:auto;background:#fff;padding:24px;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+h2{text-align:center;margin-bottom:25px}
+.form-group{margin-bottom:16px}
+.grid-row{display:flex;gap:16px;margin-bottom:16px}
+.grid-col{flex:1}
+label{display:block;font-weight:bold;margin-bottom:6px}
+input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #bbb;border-radius:5px;font-size:15px}
+input:disabled,select:disabled{background:#eee;cursor:not-allowed}
+button{width:100%;padding:12px;margin-top:10px;border:0;border-radius:5px;background:#222;color:#fff;font-size:16px;cursor:pointer}
+button:hover{background:#444}
+button:disabled{background:#ccc;cursor:not-allowed}
+.radio-group{display:flex;gap:15px;align-items:center;margin-top:4px}
+.radio-option{display:inline-flex;align-items:center;gap:6px;font-weight:normal;cursor:pointer}
+.radio-option input[type="radio"]{width:auto;margin:0}
+#message{margin-top:15px;text-align:center;font-weight:bold}
+#blockchainIdDisplay{margin-top:15px;text-align:center;font-size:14px;word-break:break-all;display:none}
+#qrContainer{text-align:center;margin-top:20px;display:none}
+#qrCanvas{display:block;margin:10px auto 0;width:180px;height:auto;image-rendering:pixelated;background:#fff;border:8px solid #fff;box-sizing:border-box;box-shadow:0 0 5px rgba(0,0,0,0.15)}
+.parent-input-group{margin-bottom:10px}
+.parent-input-group label{font-size:13px;color:#444}
+.weight-info{font-size:13px;color:#0066cc;margin-top:6px;font-weight:bold}
+.weight-warning{color:#d9534f;font-weight:bold;margin-top:6px;font-size:13px}
+.date-with-quickpick{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.date-with-quickpick input[type="date"]{flex:1;min-width:140px}
+.quickpick-links{display:flex;gap:12px}
+.quickpick-link{font-size:13px;color:#0066cc;text-decoration:underline;cursor:pointer;white-space:nowrap}
+.quickpick-link:hover{color:#004a99}
+.quickpick-link.disabled-link{color:#999;text-decoration:none;cursor:not-allowed;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div id="formView">
+<h2 id="pageTitle" style="display:none">Gold Product Registration</h2>
+
+<div class="grid-row">
+    <div class="grid-col">
+        <label>Type</label>
+        <div class="radio-group">
+            <label class="radio-option"><input type="radio" name="type" value="New" checked> New</label>
+            <label class="radio-option"><input type="radio" name="type" value="Recycled"> Recycled</label>
+        </div>
+    </div>
+    <div class="grid-col">
+        <label>Imported</label>
+        <div class="radio-group">
+            <label class="radio-option"><input type="radio" name="imported" value="Yes" checked> Yes</label>
+            <label class="radio-option"><input type="radio" name="imported" value="No"> No</label>
+        </div>
+    </div>
+</div>
+
+<div class="grid-row">
+    <div class="grid-col">
+        <label>Received from India</label>
+        <div class="radio-group">
+            <label class="radio-option"><input type="radio" name="received" value="Yes" checked> Yes</label>
+            <label class="radio-option"><input type="radio" name="received" value="No"> No</label>
+        </div>
+    </div>
+    <div class="grid-col">
+        <label>Manufactured</label>
+        <div class="radio-group">
+            <label class="radio-option"><input type="radio" name="manufactured" value="Yes" checked> Yes</label>
+            <label class="radio-option"><input type="radio" name="manufactured" value="No"> No</label>
+        </div>
+    </div>
+</div>
+
+<div id="parentCheckSection" style="display:none" class="form-group">
+    <label>Any Parent BCID available?</label>
+    <div class="radio-group">
+        <label class="radio-option"><input type="radio" name="hasParent" value="Yes"> Yes</label>
+        <label class="radio-option"><input type="radio" name="hasParent" value="No" checked> No</label>
+    </div>
+</div>
+
+<div id="parentCountSection" style="display:none" class="form-group">
+    <label for="parentCount">How many Parent BCIDs?</label>
+    <input type="number" id="parentCount" min="1" max="10" placeholder="Enter number of Parent BCIDs (e.g., 2)">
+</div>
+
+<div id="dynamicParentsContainer"></div>
+
+<div id="importFields">
+<div class="form-group"><label for="awb">AirWay Bill number (AWB)</label><input type="text" id="awb" placeholder="Enter AWB number" disabled></div>
+<div class="form-group">
+<label for="importDate">Date of Import</label>
+<div class="date-with-quickpick">
+<input type="date" id="importDate" disabled>
+<div class="quickpick-links">
+<a href="#" class="quickpick-link" data-target="importDate" data-offset="0">Today</a>
+<a href="#" class="quickpick-link" data-target="importDate" data-offset="-1">Yesterday</a>
+</div>
+</div>
+</div>
+<div class="form-group"><label for="exporterName">Export Company's Name</label><input type="text" id="exporterName" placeholder="Enter Export Company's Name" disabled></div>
+</div>
+<div id="refinerFields" style="display:none">
+<div class="form-group"><label for="refinerName">Refiner Name</label><input type="text" id="refinerName" placeholder="Enter Refiner Name" disabled></div>
+<div class="form-group"><label for="refinerGST">Refiner's GST number</label><input type="text" id="refinerGST" placeholder="Enter Refiner's GST number" disabled></div>
+<div class="form-group">
+<label for="manufactureDate">Date of Manufacture</label>
+<div class="date-with-quickpick">
+<input type="date" id="manufactureDate" disabled>
+<div class="quickpick-links">
+<a href="#" class="quickpick-link" data-target="manufactureDate" data-offset="0">Today</a>
+<a href="#" class="quickpick-link" data-target="manufactureDate" data-offset="-1">Yesterday</a>
+</div>
+</div>
+</div>
+</div>
+<div id="retailerFields" style="display:none">
+<div class="form-group"><label for="retailerName">Retailer Name</label><input type="text" id="retailerName" placeholder="Enter Retailer Name" disabled></div>
+<div class="form-group"><label for="retailerGST">Retailer's GST Number</label><input type="text" id="retailerGST" placeholder="Enter Retailer's GST Number" disabled></div>
+<div class="form-group"><label for="retailerInvoice">Retailer's Invoice number</label><input type="text" id="retailerInvoice" placeholder="Enter Retailer's Invoice number" disabled></div>
+<div class="form-group">
+<label for="receivedDate">Received Date</label>
+<div class="date-with-quickpick">
+<input type="date" id="receivedDate" disabled>
+<div class="quickpick-links">
+<a href="#" class="quickpick-link" data-target="receivedDate" data-offset="0">Today</a>
+<a href="#" class="quickpick-link" data-target="receivedDate" data-offset="-1">Yesterday</a>
+</div>
+</div>
+</div>
+</div>
+<div class="form-group" id="standardParentGroup"><label for="parentBcid">Parent BCID (Optional)</label><input type="text" id="parentBcid" placeholder="Enter Parent BCID if created from existing item"></div>
+<div class="form-group"><label for="product">Product</label><select id="product">
+<option value="Bangle">Bangle</option><option value="Bar">Bar</option><option value="Bracelet">Bracelet</option><option value="Coins">Coins</option><option value="Earrings">Earrings</option><option value="Mangalsutra">Mangalsutra</option><option value="Necklace">Necklace</option><option value="Nosepin">Nosepin</option><option value="Pendant">Pendant</option><option value="Rings">Rings</option>
+</select></div>
+<div class="form-group">
+    <label for="weight">Weight (g)</label>
+    <input type="text" id="weight" inputmode="decimal" placeholder="in g">
+    <div id="weightLimitInfo" class="weight-info"></div>
+</div>
+<div class="form-group">
+    <label for="purity">Fineness</label>
+    <select id="purity">
+        <option value="999(23.98K)">999 (23.98K)</option>
+        <option value="995(23.88K)">995 (23.88K)</option>
+        <option value="916(22K)">916 (22K)</option>
+        <option value="750(18K)">750 (18K)</option>
+        <option value="585(14K)">585 (14K)</option>
+        <option value="375(9K)">375 (9K)</option>
+    </select>
+</div>
+<button type="button" id="submitBtn" onclick="generate()">Generate & Register</button>
+<div id="message"></div>
+<div id="blockchainIdDisplay"></div>
+<div id="qrContainer"><strong>Generated QR Code</strong><canvas id="qrCanvas"></canvas></div>
+</div>
+
+</div>
+
+<script>
+let maxAllowedWeight = null;
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function getIdCache() {
+    return JSON.parse(localStorage.getItem("gold_bcid_to_id_cache") || "{}");
+}
+
+function saveIdToCache(bcid, itemId) {
+    let cache = getIdCache();
+    cache[bcid.toLowerCase()] = itemId;
+    localStorage.setItem("gold_bcid_to_id_cache", JSON.stringify(cache));
+}
+
+function formatCustomDate(dateValue){
+    if(!dateValue) return '';
+    const parts = dateValue.split('-');
+    if(parts.length !== 3) return dateValue;
+    const year = parts[0].slice(-2);
+    const monthIdx = parseInt(parts[1], 10) - 1;
+    const day = parts[2];
+    const monthStr = MONTH_NAMES[monthIdx] || parts[1];
+    return `${day}-${monthStr}-${year}`;
+}
+
+function formatDate(dateValue){
+    if(!dateValue) return '';
+    const parts=dateValue.split('-');
+    return parts[2]+'-'+parts[1]+'-'+parts[0];
+}
+
+function resetFormFields(){
+    document.querySelectorAll('#formView input[type="text"]').forEach(input => input.value = '');
+    document.querySelectorAll('#formView input[type="date"]').forEach(input => input.value = '');
+    document.querySelectorAll('#formView input[type="number"]').forEach(input => input.value = '');
+
+    document.getElementById('product').selectedIndex = 0;
+    document.getElementById('purity').selectedIndex = 0;
+
+    const typeNew = document.querySelector('input[name="type"][value="New"]');
+    if(typeNew) typeNew.checked = true;
+
+    const impYes = document.querySelector('input[name="imported"][value="Yes"]');
+    if(impYes) impYes.checked = true;
+
+    const recYes = document.querySelector('input[name="received"][value="Yes"]');
+    if(recYes) recYes.checked = true;
+
+    const mfgYes = document.querySelector('input[name="manufactured"][value="Yes"]');
+    if(mfgYes) mfgYes.checked = true;
+
+    const parentNo = document.querySelector('input[name="hasParent"][value="No"]');
+    if(parentNo) parentNo.checked = true;
+
+    document.getElementById('dynamicParentsContainer').innerHTML = '';
+    maxAllowedWeight = null;
+    document.getElementById('weightLimitInfo').textContent = '';
+    document.getElementById('weightLimitInfo').className = 'weight-info';
+
+    updateFormState();
+}
+
+function allowNumericDecimal(input){
+    input.value=input.value.replace(/[^0-9.]/g,'').replace(/(\..*)\./g,'$1');
+}
+
+document.getElementById('weight').addEventListener('input', function(){
+    allowNumericDecimal(this);
+    validateWeightLimit();
+});
+
+function getRadioValue(name){
+    const checked=document.querySelector('input[name="'+name+'"]:checked');
+    return checked ? checked.value : '';
+}
+
+function setFieldState(id, enabled, required){
+    const field=document.getElementById(id);
+    if(!field) return;
+    field.disabled=!enabled;
+    field.required=!!required;
+    if(!enabled) field.value='';
+
+    document.querySelectorAll('.quickpick-link[data-target="'+id+'"]').forEach(link => {
+        link.classList.toggle('disabled-link', !enabled);
+    });
+}
+
+function toDateInputValue(d){
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+}
+
+document.querySelectorAll('.quickpick-link').forEach(link => {
+    link.addEventListener('click', function(e){
+        e.preventDefault();
+        const targetId = this.dataset.target;
+        const field = document.getElementById(targetId);
+        if (!field || field.disabled) return;
+
+        const offset = parseInt(this.dataset.offset, 10) || 0;
+        const d = new Date();
+        d.setDate(d.getDate() + offset);
+        field.value = toDateInputValue(d);
+        field.dispatchEvent(new Event('change'));
+    });
+});
+
+function collectAllParentBCIDs(){
+    let list = [];
+    const type = getRadioValue('type');
+    const imported = getRadioValue('imported');
+    const received = getRadioValue('received');
+    const manufactured = getRadioValue('manufactured');
+    const isRefinerInhouse = (type === 'New' && imported === 'No' && received === 'No' && manufactured === 'Yes');
+
+    if (isRefinerInhouse) {
+        const hasParent = getRadioValue('hasParent');
+        if (hasParent === 'Yes') {
+            const inputs = document.querySelectorAll('#dynamicParentsContainer input[type="text"]');
+            inputs.forEach(inp => {
+                const val = inp.value.trim().toLowerCase();
+                if (val) list.push(val);
+            });
+        }
+    } else {
+        const val = document.getElementById('parentBcid').value.trim().toLowerCase();
+        if (val) list.push(val);
+    }
+    return list;
+}
+
+async function getConnectedProvider(){
+    if (!window.ethereum) {
+        throw new Error('MetaMask wallet is not installed or available.');
+    }
+    const provider = new ethers.providers.Web3Provider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    return provider;
+}
+
+async function resolveParentId(txHash, provider){
+    const cleaned = txHash.trim().toLowerCase();
+
+    const cache = getIdCache();
+    if (cache[cleaned] !== undefined) return cache[cleaned];
+
+    const receipt = await provider.getTransactionReceipt(cleaned);
+    if (!receipt) {
+        throw new Error(`Parent BCID ${txHash} was not found on-chain on the currently connected network.`);
+    }
+
+    const iface = new ethers.utils.Interface(CONTRACT_ABI);
+    let foundId = null;
+    for (const log of receipt.logs) {
+        if (log.address.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase()) continue;
+        try {
+            const parsed = iface.parseLog(log);
+            if (parsed.name === 'GoldRegistered') {
+                foundId = parsed.args.id.toNumber ? parsed.args.id.toNumber() : Number(parsed.args.id);
+                break;
+            }
+        } catch (e) {  }
+    }
+
+    if (foundId === null) {
+        throw new Error(`Parent BCID ${txHash} does not correspond to a GoldRegistered transaction on this contract.`);
+    }
+
+    saveIdToCache(cleaned, foundId);
+    return foundId;
+}
+
+async function updateCombinedMaxWeight(){
+    const parentBcids = collectAllParentBCIDs();
+
+    if (parentBcids.length === 0) {
+        maxAllowedWeight = null;
+        document.getElementById('weightLimitInfo').textContent = '';
+        validateWeightLimit();
+        return;
+    }
+
+    document.getElementById('weightLimitInfo').textContent = 'Checking remaining parent weight...';
+    try {
+        const provider = await getConnectedProvider();
+        const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, provider);
+
+        const parentIds = [];
+        for (const bcid of parentBcids) {
+            parentIds.push(await resolveParentId(bcid, provider));
+        }
+
+        const totalMg = await contract.combinedRemainingWeight(parentIds);
+        maxAllowedWeight = Number(totalMg) / 1000;
+    } catch (e) {
+        console.error("updateCombinedMaxWeight failed:", e);
+        maxAllowedWeight = 0;
+        document.getElementById('weightLimitInfo').textContent =
+            `Error: ${e.message || 'Could not verify remaining parent weight on-chain.'}`;
+        document.getElementById('weightLimitInfo').className = 'weight-warning';
+        document.getElementById('submitBtn').disabled = true;
+        return;
+    }
+
+    if (maxAllowedWeight > 0) {
+        document.getElementById('weightLimitInfo').textContent = `Max Combined Parent Weight Available: ${maxAllowedWeight}g`;
+        document.getElementById('weightLimitInfo').className = 'weight-info';
+    } else {
+        document.getElementById('weightLimitInfo').textContent = `Max Combined Parent Weight Available: 0g (Parent weight exhausted)`;
+        document.getElementById('weightLimitInfo').className = 'weight-warning';
+    }
+    validateWeightLimit();
+}
+
+function validateWeightLimit(){
+    const weightVal = parseFloat(document.getElementById('weight').value) || 0;
+    const infoEl = document.getElementById('weightLimitInfo');
+    const submitBtn = document.getElementById('submitBtn');
+
+    if (maxAllowedWeight !== null) {
+        if (weightVal > maxAllowedWeight) {
+            infoEl.textContent = `Error: Input weight (${weightVal}g) exceeds max parent weight available (${maxAllowedWeight}g)!`;
+            infoEl.className = 'weight-warning';
+            submitBtn.disabled = true;
+        } else {
+            infoEl.textContent = `Max Combined Parent Weight Available: ${maxAllowedWeight}g`;
+            infoEl.className = 'weight-info';
+            submitBtn.disabled = false;
+        }
+    } else {
+        submitBtn.disabled = false;
+    }
+}
+
+document.getElementById('parentBcid').addEventListener('input', updateCombinedMaxWeight);
+document.getElementById('parentBcid').addEventListener('change', updateCombinedMaxWeight);
+
+function updateFormState(){
+    const type=getRadioValue('type');
+    let imported=getRadioValue('imported');
+    let received=getRadioValue('received');
+    let manufactured=getRadioValue('manufactured');
+
+    const manufacturedYes=document.querySelector('input[name="manufactured"][value="Yes"]');
+    const manufacturedNo=document.querySelector('input[name="manufactured"][value="No"]');
+    const receivedYes=document.querySelector('input[name="received"][value="Yes"]');
+    const receivedNo=document.querySelector('input[name="received"][value="No"]');
+
+    if(imported==='Yes'){
+        receivedYes.checked=false;
+        receivedYes.disabled=true;
+        receivedNo.checked=true;
+        receivedNo.disabled=true;
+        manufacturedYes.disabled=false;
+        manufacturedNo.disabled=false;
+    }else{
+        receivedYes.disabled=false;
+        receivedNo.disabled=false;
+        manufacturedYes.disabled=false;
+        manufacturedNo.disabled=false;
+    }
+
+    if(imported==='No' && received==='Yes'){
+        manufacturedNo.checked=true;
+        manufactured='No';
+        manufacturedYes.disabled=true;
+        manufacturedNo.disabled=true;
+    }
+
+    if(type==='New' && imported==='Yes'){
+        manufacturedYes.disabled=true;
+        manufacturedNo.disabled=true;
+    }
+
+    if(type==='Recycled' && imported==='Yes'){
+        receivedYes.disabled=true;
+        receivedNo.disabled=true;
+        manufacturedYes.disabled=true;
+        manufacturedNo.disabled=true;
+    }
+
+    const titleElement=document.getElementById('pageTitle');
+    const productEl=document.getElementById('product');
+    const weightEl=document.getElementById('weight');
+    const purityEl=document.getElementById('purity');
+    const submitBtn=document.getElementById('submitBtn');
+
+    const isInvalidChoice =
+        (type==='New' && imported==='No' && received==='No' && manufactured==='No') ||
+        (type==='Recycled' && imported==='No' && received==='No' && manufactured==='Yes') ||
+        (type==='Recycled' && imported==='No' && received==='No' && manufactured==='No');
+
+    if (isInvalidChoice) {
+        titleElement.textContent='Choose correct option';
+        titleElement.style.display='block';
+        document.title='Choose correct option';
+
+        productEl.disabled = true;
+        weightEl.disabled = true;
+        purityEl.disabled = true;
+        submitBtn.disabled = true;
+    } else {
+        productEl.disabled = false;
+        weightEl.disabled = false;
+        purityEl.disabled = false;
+
+        let titleText='';
+        if(imported==='Yes'){
+            titleText='Imported Gold';
+        }else if(imported==='No' && received==='Yes' && manufactured==='No'){
+            titleText='Recycled from Indian Retailer';
+        }else if(type==='New' && imported==='No' && received==='No' && manufactured==='Yes'){
+            titleText='In-house Production';
+        }
+
+        if(titleText!==''){
+            titleElement.textContent=titleText;
+            titleElement.style.display='block';
+            document.title=titleText;
+        }else{
+            titleElement.style.display='none';
+            document.title='Gold Product Registration';
+        }
+    }
+
+    const importMode=(imported==='Yes');
+    const refinerMode=(type==='New' && imported==='No' && received==='No' && manufactured==='Yes');
+    const retailerMode=(imported==='No' && received==='Yes');
+
+    const parentCheckSection = document.getElementById('parentCheckSection');
+    const standardParentGroup = document.getElementById('standardParentGroup');
+
+    if (refinerMode) {
+        parentCheckSection.style.display = 'block';
+        standardParentGroup.style.display = 'none';
+        handleInhouseParentLogic();
+    } else {
+        parentCheckSection.style.display = 'none';
+        document.getElementById('parentCountSection').style.display = 'none';
+        document.getElementById('dynamicParentsContainer').innerHTML = '';
+        standardParentGroup.style.display = 'block';
+    }
+
+    const importContainer=document.getElementById('importFields');
+    importContainer.style.display=importMode ? 'block' : 'none';
+    setFieldState('awb', importMode, importMode);
+    setFieldState('importDate', importMode, importMode);
+    setFieldState('exporterName', importMode, importMode);
+
+    const refinerContainer=document.getElementById('refinerFields');
+    refinerContainer.style.display=refinerMode ? 'block' : 'none';
+    setFieldState('refinerName', refinerMode, refinerMode);
+    setFieldState('refinerGST', refinerMode, refinerMode);
+    setFieldState('manufactureDate', refinerMode, refinerMode);
+
+    const retailerContainer=document.getElementById('retailerFields');
+    retailerContainer.style.display=retailerMode ? 'block' : 'none';
+    setFieldState('retailerName', retailerMode, retailerMode);
+    setFieldState('retailerGST', retailerMode, retailerMode);
+    setFieldState('retailerInvoice', retailerMode, retailerMode);
+    setFieldState('receivedDate', retailerMode, retailerMode);
+}
+
+function handleInhouseParentLogic(){
+    const hasParent = getRadioValue('hasParent');
+    const countSection = document.getElementById('parentCountSection');
+    const container = document.getElementById('dynamicParentsContainer');
+
+    if (hasParent === 'Yes') {
+        countSection.style.display = 'block';
+        generateParentInputs();
+    } else {
+        countSection.style.display = 'none';
+        container.innerHTML = '';
+        document.getElementById('parentCount').value = '';
+        updateCombinedMaxWeight();
+    }
+}
+
+function generateParentInputs(){
+    const count = parseInt(document.getElementById('parentCount').value) || 0;
+    const container = document.getElementById('dynamicParentsContainer');
+    container.innerHTML = '';
+
+    if (count <= 0) {
+        updateCombinedMaxWeight();
+        return;
+    }
+
+    for (let i = 1; i <= count; i++) {
+        const group = document.createElement('div');
+        group.className = 'form-group parent-input-group';
+
+        const label = document.createElement('label');
+        label.textContent = `Parent BCID #${i}`;
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.id = `parentBcid_${i}`;
+        input.placeholder = `Enter Parent BCID #${i}`;
+
+        input.addEventListener('change', updateCombinedMaxWeight);
+        input.addEventListener('input', updateCombinedMaxWeight);
+
+        group.appendChild(label);
+        group.appendChild(input);
+        container.appendChild(group);
+    }
+}
+
+document.getElementById('parentCount').addEventListener('input', generateParentInputs);
+
+document.querySelectorAll('input[name="hasParent"]').forEach(radio => {
+    radio.addEventListener('change', handleInhouseParentLogic);
+});
+
+document.querySelectorAll('input[name="imported"], input[name="received"], input[name="manufactured"]').forEach(function(radio){
+    radio.addEventListener('change',updateFormState);
+});
+
+document.querySelectorAll('input[name="type"]').forEach(function(radio){
+    radio.addEventListener('change',function(){
+        if(getRadioValue('type')==='Recycled'){
+            const importedNo=document.querySelector('input[name="imported"][value="No"]');
+            if(importedNo){
+                importedNo.checked=true;
+            }
+        }
+        updateFormState();
+    });
+});
+updateFormState();
+
+function makeQRCode(text){
+    const qr = qrcode(0, 'M');
+    qr.addData(text);
+    qr.make();
+
+    const count = qr.getModuleCount();
+    const quiet = 4;
+    const total = count + (quiet * 2);
+
+    const canvas = document.getElementById('qrCanvas');
+    const scale = 4;
+    const size = total * scale;
+
+    canvas.width = size;
+    canvas.height = size;
+
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.fillStyle = '#000000';
+    for(let row = 0; row < count; row++){
+        for(let col = 0; col < count; col++){
+            if(qr.isDark(row, col)){
+                ctx.fillRect((col + quiet) * scale, (row + quiet) * scale, scale, scale);
+            }
+        }
+    }
+}
+
+async function generate(){
+    const message = document.getElementById('message');
+    const blockchainIdDisplay = document.getElementById('blockchainIdDisplay');
+    const qrContainer = document.getElementById('qrContainer');
+
+    message.textContent = '';
+    blockchainIdDisplay.style.display = 'none';
+    blockchainIdDisplay.innerHTML = '';
+    qrContainer.style.display = 'none';
+
+    if (!window.ethereum) {
+        message.textContent = 'Error: MetaMask wallet is not installed or available.';
+        return;
+    }
+
+    const type=getRadioValue('type');
+    const imported=getRadioValue('imported');
+    const received=getRadioValue('received');
+    const manufactured=getRadioValue('manufactured');
+    const awb=document.getElementById('awb').value.trim();
+    const importDate=document.getElementById('importDate').value;
+    const exporterName=document.getElementById('exporterName').value.trim();
+    const refinerName=document.getElementById('refinerName').value.trim();
+    const refinerGST=document.getElementById('refinerGST').value.trim();
+    const manufactureDate=document.getElementById('manufactureDate').value;
+    const retailerName=document.getElementById('retailerName').value.trim();
+    const retailerGST=document.getElementById('retailerGST').value.trim();
+    const retailerInvoice=document.getElementById('retailerInvoice').value.trim();
+    const receivedDate=document.getElementById('receivedDate').value;
+    const weight=document.getElementById('weight').value.trim();
+    const purity=document.getElementById('purity').value;
+    const product=document.getElementById('product').value;
+
+    const weightVal = parseFloat(weight) || 0;
+    const weightMg = Math.round(weightVal * 1000);
+
+    await updateCombinedMaxWeight();
+
+    if (maxAllowedWeight !== null && weightVal > maxAllowedWeight) {
+        message.textContent = `Error: Cannot create ${weightVal}g. Only ${maxAllowedWeight}g available from parent item(s).`;
+        return;
+    }
+
+    const parentBcidsArray = collectAllParentBCIDs();
+    const parentBcidString = parentBcidsArray.join(',');
+    const isInhouse = (type === 'New' && imported === 'No' && received === 'No' && manufactured === 'Yes');
+
+    if(imported==='Yes' && (!awb || !importDate || !exporterName)){
+        message.textContent='AWB, Date of Import and Export Company\'s Name are mandatory when Imported is Yes.';
+        return;
+    }
+
+    if(isInhouse && (!refinerName || !refinerGST || !manufactureDate)){
+        message.textContent='Refiner Name, Refiner\'s GST number and Date of Manufacture are mandatory.';
+        return;
+    }
+
+    if(imported==='No' && received==='Yes' && (!retailerName || !retailerGST || !retailerInvoice || !receivedDate)){
+        message.textContent='Retailer Name, Retailer\'s GST Number, Retailer\'s Invoice number and Received Date are mandatory.';
+        return;
+    }
+
+    let detailString = "";
+
+    if (imported === 'Yes') {
+        detailString = `AWB:${awb}|Date:${formatDate(importDate)}|Exporter:${exporterName}`;
+    } else if (isInhouse) {
+        detailString = `Refiner:${refinerName}|GST:${refinerGST}|Date:${formatDate(manufactureDate)}`;
+    } else if (imported === 'No' && received === 'Yes') {
+        detailString = `Retailer:${retailerName}|GST:${retailerGST}|Invoice:${retailerInvoice}|Date:${formatDate(receivedDate)}`;
+    }
+
+    if (parentBcidString) {
+        detailString += `|ParentBCID:${parentBcidString}`;
+    }
+
+    try {
+        message.textContent = 'Connecting to wallet...';
+        const provider = new ethers.providers.Web3Provider(window.ethereum);
+        await provider.send("eth_requestAccounts", []);
+        const signer = provider.getSigner();
+        const contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+        message.textContent = 'Resolving parent item(s) on-chain...';
+        const parentItemIds = [];
+        for (const bcid of parentBcidsArray) {
+            parentItemIds.push(await resolveParentId(bcid, provider));
+        }
+
+        message.textContent = 'Please confirm transaction in MetaMask...';
+        const tx = await contract.registerGold(
+            String(product),
+            String(purity),
+            weightMg,
+            String(type),
+            String(detailString),
+            parentItemIds
+        );
+
+        message.textContent = 'Transaction submitted. Waiting for block confirmation...';
+        const receipt = await tx.wait();
+
+        if (receipt && receipt.status === 1) {
+            const blockchainId = receipt.transactionHash;
+
+            const iface = new ethers.utils.Interface(CONTRACT_ABI);
+            for (const log of receipt.logs) {
+                if (log.address.toLowerCase() !== CONTRACT_ADDRESS.toLowerCase()) continue;
+                try {
+                    const parsed = iface.parseLog(log);
+                    if (parsed.name === 'GoldRegistered') {
+                        const newItemId = parsed.args.id.toNumber ? parsed.args.id.toNumber() : Number(parsed.args.id);
+                        saveIdToCache(blockchainId, newItemId);
+                    }
+                } catch (e) {  }
+            }
+
+            let payloadLines = [];
+            if (refinerName) payloadLines.push(`Refiner Name: ${refinerName}`);
+            if (manufactureDate) payloadLines.push(`DoM: ${formatCustomDate(manufactureDate)}`);
+            if (exporterName) payloadLines.push(`Export Company's Name: ${exporterName}`);
+            if (importDate) payloadLines.push(`Date of Import: ${formatCustomDate(importDate)}`);
+            if (retailerName) payloadLines.push(`Retailer Name: ${retailerName}`);
+            if (receivedDate) payloadLines.push(`Received Date: ${formatCustomDate(receivedDate)}`);
+
+            payloadLines.push(`Product: ${product}`);
+            payloadLines.push(`Weight: ${weight}g`);
+            payloadLines.push(`Fineness: ${purity}`);
+            payloadLines.push(`BCID: ${blockchainId}`);
+
+            if (parentBcidsArray.length > 0) {
+                parentBcidsArray.forEach((pHash, idx) => {
+                    const shortParentHash = pHash.slice(-6);
+                    payloadLines.push(`BCID-${idx + 1}: ${shortParentHash}`);
+                });
+            }
+
+            const plainTextPayload = payloadLines.join('\n');
+
+            makeQRCode(plainTextPayload);
+            qrContainer.style.display='block';
+
+            const mainPart = blockchainId.slice(0, -6);
+            const lastSix = blockchainId.slice(-6);
+            blockchainIdDisplay.innerHTML = `<strong>BCID:</strong> ${mainPart}<b>${lastSix}</b>`;
+            blockchainIdDisplay.style.display = 'block';
+
+            message.textContent = 'Transaction completed and QR code generated successfully.';
+
+            resetFormFields();
+        } else {
+            message.textContent = 'Transaction failed on Blockchain. QR Code generation aborted.';
+        }
+    } catch(error) {
+        console.error("Blockchain execution error:", error);
+        blockchainIdDisplay.style.display = 'none';
+        qrContainer.style.display = 'none';
+        message.textContent = `Transaction Failed: ${error.reason || error.message || 'Rejected or reverted on EVM.'}`;
+    }
+}
+</script>
+</body>
+</html>
